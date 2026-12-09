@@ -1,0 +1,18 @@
+{
+  "version": 2,
+  "start": "NODE_ENV=production STATIC_DIR=dist-preview node --env-file-if-exists=.env server/index.js",
+  "port": 4173,
+  "install": [
+    {
+      "name": "Install Node dependencies",
+      "check": "test -d node_modules",
+      "run": "npm ci"
+    }
+  ],
+  "build": [
+    {
+      "name": "Build preview assets",
+      "run": "npm run build:preview"
+    }
+  ]
+}
