@@ -22,6 +22,8 @@ const adminLoginLimit = rateLimit({
 app.disable('x-powered-by');
 app.use(express.json({ limit: '10kb' }));
 
+app.get('/health', (_request, response) => response.status(200).json({ status: 'ok' }));
+
 function cookieValue(request, key) {
   const pair = request.headers.cookie?.split(';').map((value) => value.trim()).find((value) => value.startsWith(`${key}=`));
   if (!pair) return '';

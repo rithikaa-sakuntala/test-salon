@@ -1,0 +1,10 @@
+.git
+**/node_modules
+**/dist
+**/dist-preview
+**/.data
+**/.env
+**/.env.*
+!**/.env.example
+coverage
+npm-debug.log*
