@@ -1,6 +1,6 @@
 # Morrow Salon booking
 
-A single-salon appointment booking app with a customer booking flow and a password-protected bookings view. Bookings are stored in a local SQLite database.
+A multi-branch salon appointment booking app with a customer booking flow and a password-protected bookings view. Customers choose one branch and one service per appointment. Bookings are stored in a local SQLite database.
 
 ## Requirements
 
@@ -11,7 +11,7 @@ A single-salon appointment booking app with a customer booking flow and a passwo
 
 Copy `.env.example` to `.env` and set a strong `ADMIN_PASSWORD`. Set `SALON_TIME_ZONE` to the salon's IANA time zone (for example, `America/Chicago`) before accepting bookings. `DATABASE_PATH` defaults to `.data/bookings.sqlite`.
 
-The initial menu, pricing, and hours are samples. Edit `server/config.js` to set the actual salon name, services, and opening hours. Appointment times are salon-local. Confirmation is shown on screen; email and SMS are not configured.
+The initial branches, menus, pricing, and hours are samples. Edit `server/config.js` to set the actual salon name and each branch's ID, name, address, time zone, schedule, and services. Existing bookings are preserved and assigned to the first configured branch when the database is initialized. Appointment times are shown in the selected branch's local time. Confirmation is shown on screen; email and SMS are not configured.
 
 ## Develop
 

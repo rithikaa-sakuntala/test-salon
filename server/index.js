@@ -52,15 +52,15 @@ function requireAdmin(request, response, next) {
 }
 
 app.get('/api/config', (_request, response) => {
-  response.json({ name: salon.name, timeZone: salon.timeZone, schedule: salon.schedule, services: salon.services });
+  response.json({ name: salon.name, branches: salon.branches });
 });
 
 app.get('/api/availability', (request, response) => {
-  const { date, serviceId } = request.query;
-  if (typeof date !== 'string' || typeof serviceId !== 'string') {
-    return response.status(400).json({ error: 'Choose a service and date.' });
+  const { date, branchId, serviceId } = request.query;
+  if (typeof date !== 'string' || typeof branchId !== 'string' || typeof serviceId !== 'string') {
+    return response.status(400).json({ error: 'Choose a branch, service and date.' });
   }
-  const slots = availableSlots(db, date, serviceId);
+  const slots = availableSlots(db, date, branchId, serviceId);
   if (slots === null) return response.status(400).json({ error: 'Choose a date within the next 90 days.' });
   response.json({ slots });
 });
