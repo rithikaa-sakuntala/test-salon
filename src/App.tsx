@@ -12,6 +12,8 @@ type Booking = {
   id: string;
   customerName: string;
   customerEmail: string;
+  branchId: string;
+  branchName: string;
   serviceName: string;
   priceCents: number;
   date: string;
@@ -19,10 +21,17 @@ type Booking = {
   endTime: string;
 };
 
-type SalonConfig = {
+type Branch = {
+  id: string;
   name: string;
+  address: string;
   timeZone: string;
   services: Service[];
+};
+
+type SalonConfig = {
+  name: string;
+  branches: Branch[];
 };
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -99,13 +108,14 @@ export default function App() {
       </main>
       <footer className="site-footer">
         <span>Thoughtful care, at your own pace.</span>
-        <span>Appointments shown in salon local time{config ? ` · ${config.timeZone}` : ''}</span>
+        <span>Appointments shown in your selected branch’s local time</span>
       </footer>
     </div>
   );
 }
 
 function BookingView({ config }: { config: SalonConfig }) {
+  const [branchId, setBranchId] = useState('');
   const [serviceId, setServiceId] = useState('');
   const [date, setDate] = useState('');
   const [slots, setSlots] = useState<string[]>([]);
@@ -118,16 +128,17 @@ function BookingView({ config }: { config: SalonConfig }) {
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
   const [confirmation, setConfirmation] = useState<Booking | null>(null);
-  const service = config.services.find((item) => item.id === serviceId);
+  const branch = config.branches.find((item) => item.id === branchId);
+  const service = branch?.services.find((item) => item.id === serviceId);
 
   useEffect(() => {
     setStartTime('');
     setSlots([]);
     setAvailabilityError('');
-    if (!serviceId || !date) return;
+    if (!branchId || !serviceId || !date) return;
     const controller = new AbortController();
     setAvailabilityLoading(true);
-    request<{ slots: string[] }>(`/api/availability?serviceId=${encodeURIComponent(serviceId)}&date=${encodeURIComponent(date)}`, { signal: controller.signal })
+    request<{ slots: string[] }>(`/api/availability?branchId=${encodeURIComponent(branchId)}&serviceId=${encodeURIComponent(serviceId)}&date=${encodeURIComponent(date)}`, { signal: controller.signal })
       .then((result) => setSlots(result.slots))
       .catch((error: Error) => {
         if (error.name !== 'AbortError') setAvailabilityError(error.message);
@@ -136,17 +147,17 @@ function BookingView({ config }: { config: SalonConfig }) {
         if (!controller.signal.aborted) setAvailabilityLoading(false);
       });
     return () => controller.abort();
-  }, [serviceId, date, availabilityAttempt]);
+  }, [branchId, serviceId, date, availabilityAttempt]);
 
   async function submitBooking(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!service || !startTime) return;
+    if (!branch || !service || !startTime) return;
     setSubmitting(true);
     setSubmitError('');
     try {
       const result = await request<{ booking: Booking }>('/api/bookings', {
         method: 'POST',
-        body: JSON.stringify({ customerName, customerEmail, serviceId, date, startTime }),
+        body: JSON.stringify({ customerName, customerEmail, branchId, serviceId, date, startTime }),
       });
       setConfirmation(result.booking);
     } catch (error) {
@@ -166,6 +177,7 @@ function BookingView({ config }: { config: SalonConfig }) {
         <p className="confirmation-copy">Your appointment is confirmed, {confirmation.customerName.split(' ')[0]}.</p>
         <div className="confirmation-details">
           <div><span>Service</span><strong>{confirmation.serviceName}</strong></div>
+          <div><span>Branch</span><strong>{confirmation.branchName}</strong></div>
           <div><span>Date & time</span><strong>{displayDate(confirmation.date)} · {displayTime(confirmation.startTime)}</strong></div>
           <div><span>Appointment number</span><strong>{confirmation.id.slice(0, 8).toUpperCase()}</strong></div>
         </div>
@@ -190,13 +202,36 @@ function BookingView({ config }: { config: SalonConfig }) {
       <form className="booking-card" onSubmit={submitBooking}>
         <div className="card-heading">
           <div><p className="eyebrow">BOOK YOUR VISIT</p><h2>Find your appointment</h2></div>
-          <span className="step-count">01 — 03</span>
+          <span className="step-count">01 — 04</span>
         </div>
 
-        <fieldset className="form-section service-section">
-          <legend><span className="step-number">01</span><span>Choose your service</span></legend>
+        <fieldset className="form-section branch-section">
+          <legend><span className="step-number">01</span><span>Choose a branch</span></legend>
           <div className="service-list">
-            {config.services.map((item) => (
+            {config.branches.map((item) => (
+              <button
+                className={`service-option${branchId === item.id ? ' selected' : ''}`}
+                type="button"
+                key={item.id}
+                aria-pressed={branchId === item.id}
+                onClick={() => {
+                  setBranchId(item.id);
+                  setServiceId('');
+                  setDate('');
+                  setStartTime('');
+                }}
+              >
+                <span className="service-select-mark" aria-hidden="true">{branchId === item.id ? '✓' : ''}</span>
+                <span className="service-info"><strong>{item.name}</strong><small>{item.address} · {item.timeZone}</small></span>
+              </button>
+            ))}
+          </div>
+        </fieldset>
+
+        <fieldset className="form-section service-section">
+          <legend><span className="step-number">02</span><span>Choose your service</span></legend>
+          <div className="service-list">
+            {branch?.services.map((item) => (
               <button
                 className={`service-option${serviceId === item.id ? ' selected' : ''}`}
                 type="button"
@@ -210,10 +245,11 @@ function BookingView({ config }: { config: SalonConfig }) {
               </button>
             ))}
           </div>
+          {!branch && <p className="field-hint">Choose a branch first to see its services.</p>}
         </fieldset>
 
         <fieldset className="form-section">
-          <legend><span className="step-number">02</span><span>Choose a date & time</span></legend>
+          <legend><span className="step-number">03</span><span>Choose a date & time</span></legend>
           <label className="field-label" htmlFor="appointment-date">Appointment date</label>
           <input
             id="appointment-date"
@@ -225,7 +261,7 @@ function BookingView({ config }: { config: SalonConfig }) {
             disabled={!service}
             onChange={(event) => { setDate(event.target.value); setStartTime(''); }}
           />
-          {!service && <p className="field-hint">Choose a service first to see available times.</p>}
+          {!service && <p className="field-hint">Choose a branch and service first to see available times.</p>}
           {service && date && (
             <div className="slot-area" aria-live="polite">
               {availabilityLoading ? <p className="field-hint">Checking times…</p> : availabilityError ? (
@@ -245,7 +281,7 @@ function BookingView({ config }: { config: SalonConfig }) {
         </fieldset>
 
         <fieldset className="form-section contact-section">
-          <legend><span className="step-number">03</span><span>Your details</span></legend>
+          <legend><span className="step-number">04</span><span>Your details</span></legend>
           <div className="contact-fields">
             <label className="field-label" htmlFor="customer-name">Full name
               <input id="customer-name" autoComplete="name" maxLength={100} required value={customerName} onChange={(event) => setCustomerName(event.target.value)} />
@@ -344,11 +380,12 @@ function AdminView({ salonName }: { salonName: string }) {
           {loading ? <p className="loading-state compact" role="status">Loading bookings…</p> : bookings.length ? (
             <div className="table-scroll">
               <table>
-                <thead><tr><th>Date & time</th><th>Customer</th><th>Service</th><th>Price</th></tr></thead>
+                <thead><tr><th>Date & time</th><th>Customer</th><th>Branch</th><th>Service</th><th>Price</th></tr></thead>
                 <tbody>{bookings.map((booking) => (
                   <tr key={booking.id}>
                     <td><strong>{displayDate(booking.date)}</strong><span className="table-subtext">{displayTime(booking.startTime)}–{displayTime(booking.endTime)}</span></td>
                     <td><strong>{booking.customerName}</strong><a className="table-subtext email-link" href={`mailto:${encodeURIComponent(booking.customerEmail)}`}>{booking.customerEmail}</a></td>
+                    <td>{booking.branchName}</td>
                     <td>{booking.serviceName}</td>
                     <td>{price(booking.priceCents)}</td>
                   </tr>
